@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="refresh" content="10">
+<title>Ajo Bot – Admin Dashboard</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1b1f24; --muted:#667085; --line:#e4e7ec;
+          --green:#0f9d58; --red:#d93025; --amber:#b26a00; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         background:var(--bg); color:var(--ink); }
+  header { padding:24px 32px; background:#0b3d2e; color:#fff; }
+  header h1 { margin:0; font-size:22px; }
+  header p { margin:4px 0 0; opacity:.8; font-size:14px; }
+  main { padding:24px 32px; max-width:1200px; margin:auto; }
+  .tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:16px; margin-bottom:24px; }
+  .tile { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 18px; }
+  .tile .label { color:var(--muted); font-size:13px; }
+  .tile .value { font-size:26px; font-weight:700; margin-top:6px; font-variant-numeric: tabular-nums; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px; margin-bottom:24px; }
+  section h2 { margin:0 0 12px; font-size:16px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); }
+  th { color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.03em; }
+  .num { text-align:right; font-variant-numeric: tabular-nums; }
+  .pill { display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; font-weight:600; }
+  .active { background:#e6f4ea; color:var(--green); } .setup { background:#fff4e5; color:var(--amber); }
+  .completed { background:#eef1f5; color:var(--muted); } .bad { background:#fdecea; color:var(--red); }
+  .bar { height:8px; background:var(--line); border-radius:4px; overflow:hidden; width:120px; display:inline-block; vertical-align:middle; }
+  .bar span { display:block; height:100%; background:var(--green); }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:24px; }
+  @media (max-width:800px) { .two { grid-template-columns:1fr; } }
+  .empty { color:var(--muted); font-size:14px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🤝 Ajo Bot – Admin Dashboard</h1>
+  <p>Sandbox demo · refreshes every 10 seconds</p>
+</header>
+<main>
+  <div class="tiles">
+    <div class="tile"><div class="label">Active groups</div><div class="value">{{ stats.groups }}</div></div>
+    <div class="tile"><div class="label">Verified members</div><div class="value">{{ stats.members }}</div></div>
+    <div class="tile"><div class="label">Total contributed</div><div class="value">{{ stats.contributed|naira }}</div></div>
+    <div class="tile"><div class="label">Total paid out</div><div class="value">{{ stats.paid_out|naira }}</div></div>
+    <div class="tile"><div class="label">On-time rate</div><div class="value">{{ stats.on_time_rate }}%</div></div>
+    <div class="tile"><div class="label">Default rate</div><div class="value">{{ stats.default_rate }}%</div></div>
+  </div>
+
+  <section>
+    <h2>Groups</h2>
+    {% if groups %}
+    <table>
+      <tr><th>Group</th><th>Status</th><th>Plan</th><th>Members</th><th>Round</th><th class="num">Collected</th><th class="num">Missed deadlines</th></tr>
+      {% for g in groups %}
+      <tr>
+        <td>{{ g.title or g.id }}</td>
+        <td><span class="pill {{ g.status }}">{{ g.status }}</span></td>
+        <td>{{ g.amount|naira }} {{ g.frequency }}, {{ g.payout_mode }}</td>
+        <td>{{ g.joined }}/{{ g.size }}</td>
+        <td>{{ g.current_round }}/{{ g.size }}</td>
+        <td class="num">{{ g.collected|naira }}</td>
+        <td class="num">{{ g.defaults }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% else %}<p class="empty">No groups yet. Add the bot to a Telegram group and send /setup.</p>{% endif %}
+  </section>
+
+  <div class="two">
+    <section>
+      <h2>Payout history</h2>
+      {% if payouts %}
+      <table>
+        <tr><th>When</th><th>Group</th><th>Round</th><th>To</th><th class="num">Amount</th></tr>
+        {% for p in payouts %}
+        <tr><td>{{ p.paid_out_at[:16].replace('T',' ') }}</td><td>{{ p.title }}</td><td>{{ p.number }}</td>
+            <td>{{ p.full_name }}</td><td class="num">{{ p.payout_amount|naira }}</td></tr>
+        {% endfor %}
+      </table>
+      {% else %}<p class="empty">No payouts yet.</p>{% endif %}
+    </section>
+
+    <section>
+      <h2>Defaulters</h2>
+      {% if defaulters %}
+      <table>
+        <tr><th>Member</th><th>Group</th><th>Round</th><th class="num">Late fee</th><th>State</th></tr>
+        {% for d in defaulters %}
+        <tr><td>{{ d.full_name }}</td><td>{{ d.title }}</td><td>{{ d.number }}</td><td class="num">{{ d.fee|naira }}</td>
+            <td>{% if d.settled %}<span class="pill active">paid late</span>{% else %}<span class="pill bad">owing</span>{% endif %}</td></tr>
+        {% endfor %}
+      </table>
+      {% else %}<p class="empty">Nobody has missed a deadline. 🎉</p>{% endif %}
+    </section>
+  </div>
+
+  <section>
+    <h2>Trust scores</h2>
+    {% if users %}
+    <table>
+      <tr><th>Member</th><th>Trust score</th><th class="num">On time</th><th class="num">Late</th><th class="num">Missed</th><th class="num">Best streak</th></tr>
+      {% for u in users %}
+      <tr><td>{{ u.full_name }}</td>
+          <td><span class="bar"><span style="width:{{ u.trust_score }}%"></span></span> {{ u.trust_score }}</td>
+          <td class="num">{{ u.on_time }}</td><td class="num">{{ u.late }}</td><td class="num">{{ u.defaults }}</td>
+          <td class="num">{{ u.best_streak }}</td></tr>
+      {% endfor %}
+    </table>
+    {% else %}<p class="empty">No verified members yet.</p>{% endif %}
+  </section>
+</main>
+</body>
+</html>
